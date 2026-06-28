@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>投递记录</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f0f2f5;
+    color: #333;
+    min-height: 100vh;
+  }
+  .container { max-width: 680px; margin: 0 auto; padding: 0 16px; min-height: 100vh; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ====== TOP BAR ====== */
+  .top-bar {
+    display: flex; align-items: center; gap: 8px; padding: 24px 0 20px;
+  }
+  .top-bar button {
+    background: none; border: none; cursor: pointer;
+    font-size: 20px; color: #1a73e8; padding: 4px 0;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .top-bar button:hover { color: #1557b0; }
+  .top-bar .back-text { font-size: 15px; }
+  .top-bar .title { font-size: 22px; font-weight: 600; color: #1a1a1a; flex: 1; }
+
+  /* ====== HOME ====== */
+  #pageHome.active { display: flex; flex-direction: column; min-height: 100vh; }
+  .home-mid {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 12px;
+  }
+  .home-mid .big-btn {
+    background: #fff; border: 2px dashed #d0d0d0; border-radius: 20px;
+    cursor: pointer; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 32px 48px; transition: all .2s;
+  }
+  .home-mid .big-btn:hover { border-color: #1a73e8; background: #f8fbff; }
+  .home-mid .big-btn:active { transform: scale(.97); }
+  .home-mid .big-btn .icon { font-size: 40px; }
+  .home-mid .big-btn .label { font-size: 18px; color: #444; font-weight: 600; margin-top: 8px; }
+  .home-mid .sub { font-size: 14px; color: #bbb; }
+
+  .home-bottom {
+    padding: 12px 0 24px;
+  }
+  .home-input-box {
+    background: #fff; border-radius: 16px; padding: 14px 16px;
+    box-shadow: 0 2px 12px rgba(0,0,0,.07);
+  }
+  .home-input-box input {
+    width: 100%; border: none; border-radius: 10px;
+    padding: 10px 4px; font-size: 16px; outline: none;
+  }
+  .home-input-box input::placeholder { color: #bbb; }
+  .home-input-box .input-row {
+    display: flex; gap: 8px; margin-top: 8px; border-top: 1px solid #f0f0f0;
+    padding-top: 10px;
+  }
+  .home-input-box .input-row button {
+    background: #1a73e8; color: #fff; border: none; border-radius: 10px;
+    padding: 10px 0; font-size: 15px; cursor: pointer;
+    transition: background .2s; flex: 1;
+  }
+  .home-input-box .input-row button:hover { background: #1557b0; }
+  .home-input-box .input-row .hint {
+    font-size: 13px; color: #ccc; display: flex; align-items: center; padding-left: 4px;
+  }
+
+  /* ====== TOAST ====== */
+  .toast {
+    position: fixed; top: 24px; left: 50%; transform: translateX(-50%);
+    background: #323232; color: #fff; padding: 12px 24px;
+    border-radius: 10px; font-size: 15px; z-index: 999;
+    opacity: 0; transition: opacity .3s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+
+  /* ====== GRID ====== */
+  .grid-top {
+    display: flex; align-items: center; justify-content: center; gap: 16px;
+    margin: 16px 0 20px;
+  }
+  .grid-top button {
+    background: #fff; border: 1px solid #e0e0e0; border-radius: 8px;
+    padding: 6px 14px; font-size: 16px; cursor: pointer;
+    transition: all .2s; color: #333;
+  }
+  .grid-top button:hover { border-color: #1a73e8; color: #1a73e8; }
+  .grid-top button:disabled { opacity: .3; cursor: default; }
+  .grid-top .page-indicator { font-size: 14px; color: #888; }
+
+  .grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+  }
+  .grid-square {
+    aspect-ratio: 1; background: #fff; border-radius: 16px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06); cursor: pointer;
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; padding: 12px; text-align: center;
+    transition: box-shadow .2s, transform .1s;
+    overflow: hidden;
+  }
+  .grid-square:hover { box-shadow: 0 3px 12px rgba(0,0,0,.1); }
+  .grid-square:active { transform: scale(.96); }
+  .grid-square .sq-emoji { font-size: 32px; margin-bottom: 4px; }
+  .grid-square .sq-name { font-size: 15px; font-weight: 600; color: #1a1a1a; line-height: 1.3; }
+  .grid-square .sq-status { font-size: 12px; color: #888; margin-top: 2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .empty-state { text-align: center; padding: 60px 20px; color: #999; }
+  .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state p { font-size: 15px; }
+
+  /* ====== DETAIL ====== */
+  .detail-header-box {
+    background: #fff; border-radius: 16px; padding: 20px 24px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06); margin-bottom: 16px;
+    display: flex; flex-direction: column; min-height: 200px;
+  }
+  .detail-company-name { font-size: 20px; font-weight: 700; color: #1a1a1a; text-align: left; }
+  .detail-current-status {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .detail-current-emoji { font-size: 48px; }
+  .detail-current-text { font-size: 28px; font-weight: 600; color: #1a73e8; margin-top: 8px; }
+  .detail-input-area { display: flex; gap: 8px; margin-bottom: 20px; }
+  .detail-input-area input {
+    flex: 1; border: 1px solid #e0e0e0; border-radius: 10px;
+    padding: 12px 16px; font-size: 15px; outline: none;
+  }
+  .detail-input-area input:focus { border-color: #34a853; }
+  .detail-input-area button {
+    background: #34a853; color: #fff; border: none; border-radius: 10px;
+    padding: 10px 22px; font-size: 15px; cursor: pointer;
+  }
+  .detail-input-area button:hover { background: #2d8f47; }
+  .section-title { font-size: 14px; font-weight: 600; color: #999; margin-bottom: 12px; padding-left: 4px; }
+  .tl-card { background: #fff; border-radius: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.06); overflow: hidden; }
+  .tl { padding: 12px 16px; }
+  .tl-entry { display: flex; align-items: flex-start; gap: 12px; padding: 8px 0; }
+  .tl-entry:not(:last-child) { border-bottom: 1px dashed #f0f0f0; }
+  .tl-emoji { font-size: 16px; flex-shrink: 0; margin-top: 2px; width: 22px; text-align: center; }
+  .tl-body { flex: 1; min-width: 0; }
+  .tl-status { font-size: 15px; color: #333; }
+  .tl-time { font-size: 12px; color: #999; margin-top: 2px; }
+
+  /* ====== CONTEXT MENU ====== */
+  .ctx-menu {
+    position: fixed; z-index: 1000; background: #fff; border-radius: 10px;
+    box-shadow: 0 4px 20px rgba(0,0,0,.15); overflow: hidden;
+    min-width: 120px; display: none;
+  }
+  .ctx-menu.show { display: block; }
+  .ctx-menu-item {
+    padding: 12px 20px; font-size: 15px; cursor: pointer;
+    transition: background .15s; user-select: none;
+  }
+  .ctx-menu-item:hover { background: #f5f5f5; }
+  .ctx-menu-item.danger { color: #e81123; }
+  .ctx-menu-item.danger:hover { background: #fef0ef; }
+
+  /* ====== MODAL ====== */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 2000;
+    background: rgba(0,0,0,.3); display: none;
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal-box {
+    background: #fff; border-radius: 16px; padding: 28px 32px 20px;
+    min-width: 280px; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,.15);
+  }
+  .modal-title { font-size: 17px; font-weight: 600; color: #1a1a1a; margin-bottom: 4px; }
+  .modal-sub { font-size: 14px; color: #888; margin-bottom: 20px; }
+  .modal-btns { display: flex; gap: 10px; }
+  .modal-btns button {
+    flex: 1; border: none; border-radius: 10px; padding: 10px 0;
+    font-size: 15px; cursor: pointer; transition: background .15s;
+  }
+  .modal-btns .btn-cancel { background: #f0f0f0; color: #333; }
+  .modal-btns .btn-cancel:hover { background: #e5e5e5; }
+  .modal-btns .btn-confirm { background: #e81123; color: #fff; }
+  .modal-btns .btn-confirm:hover { background: #c50d1d; }
+
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<!-- Context menu -->
+<div class="ctx-menu" id="ctxMenu">
+  <div class="ctx-menu-item danger" id="ctxDelete">删除</div>
+</div>
+
+<!-- Confirm modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal-box">
+    <div class="modal-title">确认删除</div>
+    <div class="modal-sub" id="modalSub">确定要删除吗？</div>
+    <div class="modal-btns">
+      <button class="btn-cancel" id="modalCancel">取消</button>
+      <button class="btn-confirm" id="modalConfirm">确认</button>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- ====== HOME ====== -->
+  <div id="pageHome" class="page active">
+    <div class="home-mid">
+      <div class="big-btn" onclick="showGrid()">
+        <span class="icon">📋</span>
+        <span class="label">投递记录</span>
+      </div>
+      <div class="sub">查看所有投递进度</div>
+    </div>
+    <div class="home-bottom">
+      <div class="home-input-box">
+        <input type="text" id="inputHome" placeholder="输入公司名称或进展" autofocus>
+        <div class="input-row">
+          <button id="submitHome">记录</button>
+          <span class="hint">公司名+空格+进展</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== GRID ====== -->
+  <div id="pageGrid" class="page">
+    <div class="top-bar">
+      <button onclick="showHome()">
+        <span>‹</span>
+        <span class="back-text">返回</span>
+      </button>
+      <span class="title">📋 投递记录</span>
+    </div>
+    <div id="gridContent"></div>
+  </div>
+
+  <!-- ====== DETAIL ====== -->
+  <div id="pageDetail" class="page">
+    <div class="top-bar">
+      <button onclick="closeDetail()">
+        <span>‹</span>
+        <span class="back-text">返回</span>
+      </button>
+      <span class="title" id="detailTitle">详情</span>
+    </div>
+    <div class="detail-header-box">
+      <div class="detail-company-name" id="detailCompanyName"></div>
+      <div class="detail-current-status">
+        <div class="detail-current-emoji" id="detailEmoji"></div>
+        <div class="detail-current-text" id="detailCurrentStatus"></div>
+      </div>
+    </div>
+    <div class="detail-input-area">
+      <input type="text" id="inputDetail" placeholder="输入新进展">
+      <button id="submitDetail">添加</button>
+    </div>
+    <div class="section-title">📝 全部记录</div>
+    <div class="tl-card">
+      <div class="tl" id="detailTimeline"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+var STORAGE_KEY = 'job_tracker_data';
+var PER_PAGE = 6;
+var gIdx = -1;
+var gPage = 0;
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch { return []; }
+}
+function save(d) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
+}
+function now() {
+  var d = new Date();
+  var pad = function(n) { return String(n).padStart(2, '0'); };
+  return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+}
+function esc(s) {
+  var d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function statusEmoji(s) {
+  if (s.indexOf('挂') >= 0) {
+    if (s.indexOf('简历') >= 0) return '😅';
+    if (s.indexOf('笔试') >= 0) return '😓';
+    if (s.indexOf('一面') >= 0) return '😔';
+    if (s.indexOf('二面') >= 0) return '😢';
+    if (s.indexOf('三面') >= 0 || s.indexOf('终面') >= 0) return '😭';
+    return '😢';
+  }
+  if (s.indexOf('拒') >= 0 || s.indexOf('失败') >= 0) return '💔';
+  if (/(?:^已?通过$|^通过了$|offer|Offer|录用|oc|OC)/.test(s)) return '🎉';
+  if (s.indexOf('HR') >= 0 || s.indexOf('hr') >= 0) {
+    if (s.indexOf('通过') >= 0) return '💪';
+    return '💬';
+  }
+  if (s.indexOf('通过') >= 0) {
+    if (s.indexOf('三面') >= 0 || s.indexOf('终面') >= 0) return '🏆';
+    if (s.indexOf('二面') >= 0) return '🙌';
+    if (s.indexOf('一面') >= 0) return '👍';
+    return '👍';
+  }
+  if (s.indexOf('三面') >= 0 || s.indexOf('终面') >= 0) return '🎯';
+  if (s.indexOf('二面') >= 0) return '🤝';
+  if (s.indexOf('一面') >= 0) return '📞';
+  if (s.indexOf('笔试') >= 0) return '✍️';
+  if (s.indexOf('投递') >= 0) return '📄';
+  return '📌';
+}
+
+
+function toast(msg) {
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(function() { el.classList.remove('show'); }, 1800);
+}
+
+function showPage(id) {
+  var pages = document.querySelectorAll('.page');
+  for (var i = 0; i < pages.length; i++) pages[i].classList.remove('active');
+  document.getElementById(id).classList.add('active');
+}
+
+function showHome() {
+  showPage('pageHome');
+  document.getElementById('inputHome').focus();
+}
+
+function showGrid() {
+  gPage = 0;
+  showPage('pageGrid');
+  renderGrid();
+}
+
+function openDetail(ci) {
+  gIdx = ci;
+  showPage('pageDetail');
+  renderDetail();
+  document.getElementById('inputDetail').focus();
+}
+
+function closeDetail() {
+  gIdx = -1;
+  showPage('pageGrid');
+  renderGrid();
+}
+
+function prevPage() {
+  if (gPage > 0) { gPage--; renderGrid(); }
+}
+function nextPage() {
+  var data = load();
+  var total = Math.ceil(data.length / PER_PAGE);
+  if (gPage < total - 1) { gPage++; renderGrid(); }
+}
+
+function renderGrid() {
+  var data = load();
+  var el = document.getElementById('gridContent');
+  var total = Math.max(1, Math.ceil(data.length / PER_PAGE));
+  if (gPage >= total) gPage = total - 1;
+  var start = gPage * PER_PAGE;
+  var items = data.slice(start, start + PER_PAGE);
+
+  if (data.length === 0) {
+    el.innerHTML = '<div class="empty-state" style="margin-top:40px;"><div class="icon">📋</div><p>还没有记录</p></div>';
+    return;
+  }
+
+  var html = '<div class="grid-top">' +
+    '<button onclick="prevPage()"' + (gPage <= 0 ? ' disabled' : '') + '>◀</button>' +
+    '<span class="page-indicator">第 ' + (gPage + 1) + '/' + total + ' 页</span>' +
+    '<button onclick="nextPage()"' + (gPage >= total - 1 ? ' disabled' : '') + '>▶</button>' +
+    '</div><div class="grid">';
+
+  for (var i = 0; i < items.length; i++) {
+    var c = items[i];
+    var last = c.entries[c.entries.length - 1];
+    var emoji = statusEmoji(last.status);
+    var idx = start + i;
+    html += '<div class="grid-square" onclick="openDetail(' + idx + ')" oncontextmenu="showCtxMenu(event,' + idx + ')">' +
+      '<div class="sq-emoji">' + emoji + '</div>' +
+      '<div class="sq-name">' + esc(c.name) + '</div>' +
+      '<div class="sq-status">' + esc(last.status) + '</div></div>';
+  }
+
+  var remain = PER_PAGE - items.length;
+  for (var j = 0; j < remain; j++) {
+    html += '<div style="aspect-ratio:1;"></div>';
+  }
+
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+function renderDetail() {
+  var data = load();
+  var c = data[gIdx];
+  if (!c) { closeDetail(); return; }
+  var last = c.entries[c.entries.length - 1];
+  document.getElementById('detailTitle').textContent = c.name;
+  document.getElementById('detailCompanyName').textContent = c.name;
+  document.getElementById('detailEmoji').textContent = statusEmoji(last.status);
+  document.getElementById('detailCurrentStatus').textContent = last.status;
+  document.querySelector('.detail-header-box').setAttribute('oncontextmenu', 'showCtxMenu(event,' + gIdx + ')');
+  var tl = document.getElementById('detailTimeline');
+  var html = '';
+  for (var i = c.entries.length - 1; i >= 0; i--) {
+    var e = c.entries[i];
+    html += '<div class="tl-entry"><div class="tl-emoji">' + statusEmoji(e.status) + '</div><div class="tl-body"><div class="tl-status">' + esc(e.status) + '</div><div class="tl-time">' + esc(e.time) + '</div></div></div>';
+  }
+  tl.innerHTML = html;
+}
+
+function handleHomeSubmit() {
+  var input = document.getElementById('inputHome');
+  var raw = input.value.trim();
+  if (!raw) return;
+
+  var data = load();
+  var matches = [];
+  for (var i = 0; i < data.length; i++) {
+    if (raw.indexOf(data[i].name) === 0) {
+      matches.push({ name: data[i].name, idx: i });
+    }
+  }
+  matches.sort(function(a, b) { return b.name.length - a.name.length; });
+
+  if (matches.length > 0) {
+    var best = matches[0];
+    var status = raw.slice(best.name.length).trim();
+    if (!status) status = '再次投递';
+    data[best.idx].entries.push({ status: status, time: now() });
+    save(data);
+    toast(best.name + ' 进度已更新');
+  } else {
+    data.push({ name: raw, entries: [{ status: '已投递', time: now() }] });
+    save(data);
+    toast(raw + ' 已记录');
+  }
+
+  input.value = '';
+  input.focus();
+}
+
+function handleDetailSubmit() {
+  var input = document.getElementById('inputDetail');
+  var raw = input.value.trim();
+  if (!raw || gIdx < 0) return;
+  var data = load();
+  if (!data[gIdx]) return;
+  data[gIdx].entries.push({ status: raw, time: now() });
+  save(data);
+  input.value = '';
+  renderDetail();
+  input.focus();
+}
+
+/* ── Context menu & delete ── */
+var ctxIdx = -1;
+
+function showCtxMenu(e, idx) {
+  e.preventDefault();
+  ctxIdx = idx;
+  var menu = document.getElementById('ctxMenu');
+  var x = e.clientX, y = e.clientY;
+  var mw = 120, mh = 44;
+  if (x + mw > window.innerWidth) x = window.innerWidth - mw - 8;
+  if (y + mh > window.innerHeight) y = window.innerHeight - mh - 8;
+  menu.style.left = x + 'px';
+  menu.style.top = y + 'px';
+  menu.classList.add('show');
+}
+
+function hideCtxMenu() {
+  document.getElementById('ctxMenu').classList.remove('show');
+}
+
+function showDeleteModal() {
+  hideCtxMenu();
+  var data = load();
+  if (!data[ctxIdx]) return;
+  document.getElementById('modalSub').textContent = '确定要删除「' + data[ctxIdx].name + '」吗？';
+  document.getElementById('modalOverlay').classList.add('show');
+}
+
+function doDelete() {
+  document.getElementById('modalOverlay').classList.remove('show');
+  var data = load();
+  if (!data[ctxIdx]) return;
+  data.splice(ctxIdx, 1);
+  save(data);
+  ctxIdx = -1;
+  // Navigate back to appropriate page
+  if (document.getElementById('pageDetail').classList.contains('active')) {
+    closeDetail();
+  } else {
+    renderGrid();
+  }
+}
+
+function cancelDelete() {
+  document.getElementById('modalOverlay').classList.remove('show');
+  ctxIdx = -1;
+}
+
+// Close context menu on click elsewhere
+document.addEventListener('click', function(e) {
+  if (!document.getElementById('ctxMenu').contains(e.target)) hideCtxMenu();
+});
+
+document.getElementById('ctxDelete').addEventListener('click', showDeleteModal);
+document.getElementById('modalConfirm').addEventListener('click', doDelete);
+document.getElementById('modalCancel').addEventListener('click', cancelDelete);
+document.getElementById('modalOverlay').addEventListener('click', function(e) {
+  if (e.target === this) cancelDelete();
+});
+
+document.getElementById('submitHome').addEventListener('click', handleHomeSubmit);
+document.getElementById('inputHome').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') handleHomeSubmit();
+});
+document.getElementById('submitDetail').addEventListener('click', handleDetailSubmit);
+document.getElementById('inputDetail').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') handleDetailSubmit();
+});
+</script>
+
+</body>
+</html>
