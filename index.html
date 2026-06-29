@@ -112,6 +112,7 @@
   .grid-square:active { transform: scale(.96); }
   .grid-square .sq-emoji { font-size: 32px; margin-bottom: 4px; }
   .grid-square .sq-name { font-size: 15px; font-weight: 600; color: #1a1a1a; line-height: 1.3; }
+  .grid-square .sq-position { font-size: 12px; color: #666; margin-top: 2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .grid-square .sq-status { font-size: 12px; color: #888; margin-top: 2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .empty-state { text-align: center; padding: 60px 20px; color: #999; }
   .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
@@ -224,10 +225,10 @@
     </div>
     <div class="home-bottom">
       <div class="home-input-box">
-        <input type="text" id="inputHome" placeholder="输入公司名称或进展" autofocus>
+        <input type="text" id="inputHome" placeholder="首次：公司名+岗位 | 更新：公司名+进展" autofocus>
         <div class="input-row">
           <button id="submitHome">记录</button>
-          <span class="hint">公司名+空格+进展</span>
+          <span class="hint">公司名+空格+岗位（首次）/ 进展（后续）</span>
         </div>
       </div>
     </div>
@@ -400,6 +401,7 @@ function renderGrid() {
     html += '<div class="grid-square" onclick="openDetail(' + idx + ')" oncontextmenu="showCtxMenu(event,' + idx + ')">' +
       '<div class="sq-emoji">' + emoji + '</div>' +
       '<div class="sq-name">' + esc(c.name) + '</div>' +
+      (c.position ? '<div class="sq-position">' + esc(c.position) + '</div>' : '') +
       '<div class="sq-status">' + esc(last.status) + '</div></div>';
   }
 
@@ -418,7 +420,7 @@ function renderDetail() {
   if (!c) { closeDetail(); return; }
   var last = c.entries[c.entries.length - 1];
   document.getElementById('detailTitle').textContent = c.name;
-  document.getElementById('detailCompanyName').textContent = c.name;
+  document.getElementById('detailCompanyName').innerHTML = esc(c.name) + (c.position ? '<div style="font-size:14px;color:#888;font-weight:400;margin-top:4px;">' + esc(c.position) + '</div>' : '');
   document.getElementById('detailEmoji').textContent = statusEmoji(last.status);
   document.getElementById('detailCurrentStatus').textContent = last.status;
   document.querySelector('.detail-header-box').setAttribute('oncontextmenu', 'showCtxMenu(event,' + gIdx + ')');
@@ -453,9 +455,12 @@ function handleHomeSubmit() {
     save(data);
     toast(best.name + ' 进度已更新');
   } else {
-    data.push({ name: raw, entries: [{ status: '已投递', time: now() }] });
+    var parts = raw.split(' ');
+    var cname = parts[0];
+    var pos = parts.slice(1).join(' ').trim() || '';
+    data.push({ name: cname, position: pos, entries: [{ status: '已投递', time: now() }] });
     save(data);
-    toast(raw + ' 已记录');
+    toast(cname + ' 已记录');
   }
 
   input.value = '';
